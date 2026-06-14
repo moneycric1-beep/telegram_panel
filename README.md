@@ -1,78 +1,114 @@
-# Telegram Bot Server - Railway Deployment
+# 🤖 MONEY SYSTEM - Telegram Control Bot
 
-## Quick Deploy to Railway
+Interactive Telegram bot to relay messages as SMS via Firebase.
+**No web panel needed.** Just the bot.
 
-### Step 1: Push to GitHub
+---
+
+## 🎯 What It Does
+
+1. You send Firebase URL + Device ID to the bot via commands
+2. Lock a channel/chat as the source
+3. Any message in that chat that matches `+91xxx | text` is **instantly sent as SMS** through your device
+
+Same logic as your `tgtoken.py` script, but interactive and multi-device.
+
+---
+
+## 🚀 Deploy to Railway
+
+### Step 1: Create Bot
+
+1. Open `@BotFather` on Telegram
+2. Send `/newbot`
+3. Choose name and username
+4. Copy the **Bot Token** (looks like `7865158834:AAEZJP...`)
+
+### Step 2: Push to GitHub
 
 ```bash
-cd telegram-server
+cd tg-control-bot
 git init
 git add .
-git commit -m "Initial commit"
+git commit -m "TG Control Bot"
 git remote add origin YOUR_GITHUB_REPO
 git push -u origin main
 ```
 
-### Step 2: Deploy on Railway
+### Step 3: Deploy on Railway
 
 1. Go to https://railway.app
-2. Click "New Project"
-3. Select "Deploy from GitHub repo"
-4. Choose your `telegram-server` repo
-5. Click "Deploy"
+2. **New Project** → **Deploy from GitHub repo**
+3. Select your `tg-control-bot` repo
+4. Click **Deploy**
 
-### Step 3: Add Environment Variables
+### Step 4: Add Environment Variables
 
-In Railway dashboard, go to Variables and add:
+In Railway → **Variables** tab, add:
 
-**FIREBASE_DB_URL**
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `BOT_TOKEN` | ✅ Yes | Telegram bot token from @BotFather |
+| `OWNER_ID` | optional | Your Telegram user ID (only this user can configure) |
+
+**Get your OWNER_ID**: send `/start` to `@userinfobot` on Telegram.
+
+### Step 5: Wait for Deploy
+
+Logs should show:
 ```
-https://your-project.firebaseio.com
-```
-
-**FIREBASE_CONFIG** (JSON format)
-```json
-{
-  "type": "service_account",
-  "project_id": "your-project-id",
-  "private_key_id": "xxxxx",
-  "private_key": "-----BEGIN PRIVATE KEY-----\nYOUR_KEY\n-----END PRIVATE KEY-----\n",
-  "client_email": "firebase-adminsdk@your-project.iam.gserviceaccount.com",
-  "client_id": "xxxxx",
-  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-  "token_uri": "https://oauth2.googleapis.com/token",
-  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk%40your-project.iam.gserviceaccount.com"
-}
+🤖 MONEY SYSTEM Control Bot starting...
+✅ Bot ready. Polling...
 ```
 
-### How to Get Firebase Config:
+---
 
-1. Go to Firebase Console
-2. Project Settings → Service Accounts
-3. Click "Generate new private key"
-4. Download JSON file
-5. Copy entire JSON content to `FIREBASE_CONFIG`
+## 💬 Use the Bot
 
-### Step 4: Save & Deploy
+Open your bot on Telegram (search for the username you created).
 
-Railway will automatically:
-- Install dependencies
-- Start the bot server
-- Monitor all devices
-- Auto-restart on failure
+### Setup Commands
 
-## How It Works
+```
+/start                                            # show help
+/firebase https://yadav-ji-default-rtdb.firebaseio.com
+/key YOUR_DATABASE_SECRET                         # auth key your panel uses
+/list                                             # see all devices
+/device V2218                                     # pick one
+/sim 1                                            # or /sim 2
+/channel                                          # lock this chat as source
+/status                                           # show config
+```
 
-1. Server monitors Firebase `/devices` path
-2. For each device with `telegramEnabled: true`, starts a bot
-3. Bot listens to specified Telegram channel
-4. Extracts number & message from bot messages
-5. Sends to Firebase → Device reads → Sends SMS
+### Test
 
-## Message Format
+```
+/test +919876543210 | hello world
+```
 
-Bot accepts:
+If it works, you'll see:
+```
+✅ Test sent: +919876543210 → hello world
+```
+
+### Auto Relay
+
+After `/channel` is set, just send messages in this chat:
+
+```
++919876543210 | Your OTP is 123456
+```
+
+Bot will reply with:
+```
+✅ +919876543210
+```
+
+And SMS goes out instantly via your device.
+
+---
+
+## 📋 Supported Message Formats
 
 **Format 1:**
 ```
@@ -85,55 +121,107 @@ To: +919876543210
 Message: Hello world
 ```
 
-## Logs
+---
 
-View logs in Railway dashboard:
-- Real-time bot status
-- Message processing
-- Errors and debugging
+## 🔐 Multi-Device / Multi-Chat
 
-## Cost
+The bot stores config **per chat**, so:
+- Personal chat → device A, SIM 1
+- Group #1 → device B, SIM 2
+- Channel → device C, SIM 1
 
-Railway offers:
-- $5 free credit/month
-- Pay-as-you-go after that
-- ~$0.50-1/month for this service
+Each chat is independent. Run as many as you want with one bot.
 
-## Monitoring
+---
 
-Server logs:
-- 💓 Heartbeat every 30 seconds
-- 🚀 Bot start notifications  
-- 📤 SMS send confirmations
-- ❌ Error alerts
+## ⚙️ Commands Reference
 
-## Stop/Restart
+| Command | Description |
+|---------|-------------|
+| `/start` or `/help` | Show welcome and instructions |
+| `/firebase <url>` | Set Firebase Realtime Database URL |
+| `/key <secret>` | Set Database Secret / auth key |
+| `/list` | List all devices in `/clients` |
+| `/device <id>` | Pick which device to relay through |
+| `/sim 1` or `/sim 2` | Pick SIM card |
+| `/channel` | Lock current chat as relay source |
+| `/status` | Show current config |
+| `/test <pattern>` | Send a test SMS |
+| `/reset` | Clear config for this chat |
 
-In Railway dashboard:
-- Click "..." → "Restart"
-- Or push new code to GitHub (auto-deploys)
+---
 
-## Alternative: Heroku
+## 🔥 Firebase Schema Used
 
-```bash
-heroku create your-app-name
-heroku config:set FIREBASE_DB_URL="https://..."
-heroku config:set FIREBASE_CONFIG='{"type":"service_account",...}'
-git push heroku main
+Same as your existing panel:
+
+**Read** (to verify device):
+```
+clients/{deviceId}                 → device info, model, status
 ```
 
-## Alternative: VPS
-
-```bash
-cd telegram-server
-pip install -r requirements.txt
-
-# Set environment
-export FIREBASE_DB_URL="https://..."
-export FIREBASE_CONFIG='{"type":"service_account",...}'
-
-# Run
-python main.py
+**Write** (to send SMS):
+```
+clients/{deviceId}/webhookEvent/sendSms
+{
+  "from": 0,                        # SIM index (0 or 1)
+  "to": "+919876543210",
+  "message": "...",
+  "isSended": false
+}
 ```
 
-Done! 🚀
+Your Money System APK already listens to this path, so **no APK changes needed**.
+
+---
+
+## 📁 Files
+
+```
+tg-control-bot/
+├── main.py             # Full bot logic
+├── requirements.txt    # Python deps
+├── Procfile            # Railway worker config
+├── railway.json        # Railway settings
+├── runtime.txt         # Python version
+└── README.md
+```
+
+---
+
+## 🆘 Troubleshooting
+
+**Bot doesn't respond:**
+- Check Railway logs - is bot running?
+- Verify `BOT_TOKEN` env var
+
+**`/list` shows nothing or errors:**
+- Wrong Firebase URL → use `/firebase` to fix
+- Wrong/missing auth key → use `/key` with your panel's Database Secret
+- Database rules block read → make sure `clients` is readable by the auth key
+
+**SMS sends but doesn't arrive:**
+- Device offline? Check `/list` for status
+- Wrong device key? Use exact key from `/list`
+- Wrong SIM? Try `/sim 2`
+
+**Pattern not matching:**
+- Number must be 10-15 digits, optional `+`
+- Separator: ` | ` (with spaces) or `To:`/`Message:` keywords
+
+---
+
+## 💡 Tips
+
+- Use `OWNER_ID` env var to lock the bot to only you
+- One bot can serve unlimited chats with different devices
+- Config persists across redeploys (saved in `/tmp` - works for hours, set persistent volume for forever)
+- For permanent storage on Railway, mount a volume at `/data` and set `CONFIG_FILE=/data/config.json`
+
+---
+
+## ✅ Done!
+
+That's it. Set up bot → set up channel → forward messages → SMS goes out.
+
+No web panel popup issues, no browser tabs, no manual clicks. **Pure Telegram.** 🚀
